@@ -64,6 +64,8 @@
   .item-desc{font-size:.7rem;color:#66767c;margin-top:1px;line-height:1.3}
   .budapest-note{font-size:.75rem;color:#66767c;padding:8px 2px;font-style:italic}
   .stay{font-weight:400;color:#8a969b;font-size:.72rem;margin-left:7px}
+  .km{font-weight:400;color:#8a969b;font-size:.7rem;margin-left:7px;white-space:nowrap}
+  .dcard-hd .km{color:inherit;opacity:.8}
   .now-wrap{position:absolute;top:14px;right:14px;z-index:1001;font-family:system-ui,sans-serif;
     display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
   .dcard{background:var(--white);border-radius:14px;box-shadow:0 5px 18px rgba(9,49,66,.3);
@@ -173,9 +175,63 @@ P.forEach(p=>{
   ).addTo(groups[p.g]);
 });
 
-// ruta između baza (crtkano)
-L.polyline([[35.5398,24.1404],[35.1864,25.7070],[35.3708,24.4737],[35.5092,24.0382],[35.5398,24.1404]],
-  {color:'#C0392B',weight:2.5,dashArray:'7 7',opacity:.65}).addTo(map);
+// rute između baza — prave ceste preko OSRM-a, uz crtkani fallback
+const LEGS=[
+ {pts:[[35.5398,24.1404],[35.1864,25.7070]],                    lbl:'7.8. CHQ → Agios'},
+ {pts:[[35.1864,25.7070],[35.2980,25.1628],[35.3708,24.4737]], lbl:'11.8. Agios → Knossos → Rethymno'},
+ {pts:[[35.3708,24.4737],[35.3304,24.2762],[35.5092,24.0382]], lbl:'14.8. Rethymno → Kournas → Chania'},
+ {pts:[[35.5092,24.0382],[35.5398,24.1404]],                    lbl:'18.8. EDEL → CHQ'}
+];
+LEGS.forEach(leg=>{
+  leg.fallback=L.polyline(leg.pts,{color:'#C0392B',weight:2.5,dashArray:'7 7',opacity:.65}).addTo(map);
+  const coords=leg.pts.map(p=>p[1]+','+p[0]).join(';');
+  fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`)
+    .then(r=>r.json())
+    .then(j=>{
+      if(j.code==='Ok' && j.routes && j.routes[0]){
+        const line=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+        map.removeLayer(leg.fallback);
+        const km=Math.round(j.routes[0].distance/1000);
+        const min=Math.round(j.routes[0].duration/60);
+        L.polyline(line,{color:'#C0392B',weight:3,opacity:.75})
+          .bindPopup(`<div class="pp"><b>${leg.lbl}</b><p>~${km} km · ~${Math.floor(min/60)}h${String(min%60).padStart(2,'0')} vožnje</p></div>`)
+          .addTo(map);
+      }
+    })
+    .catch(()=>{});
+});
+
+// dnevna kilometraža (baza → odredišta → baza), OSRM
+const W={chq:[35.5398,24.1404],bali:[35.4106,24.7867],mylos:[35.1864,25.7070],
+  elounda:[35.2654,25.7229],voulisma:[35.1253,25.7444],zeus:[35.1629,25.4450],
+  knossos:[35.2980,25.1628],muzej:[35.3390,25.1371],jm:[35.3708,24.4737],
+  preveli:[35.1526,24.4739],arkadi:[35.3099,24.6290],kournas:[35.3304,24.2762],
+  edel:[35.5092,24.0382],kissamos:[35.5030,23.6470],elafonissi:[35.2712,23.5413],
+  theriso:[35.4111,23.9832]};
+const DR={
+  7:[W.chq,W.bali,W.mylos], 8:[W.mylos,W.elounda,W.mylos], 9:[W.mylos,W.voulisma,W.mylos],
+  10:[W.mylos,W.zeus,W.mylos], 11:[W.mylos,W.knossos,W.muzej,W.jm], 12:[W.jm,W.preveli,W.jm],
+  13:[W.jm,W.arkadi,W.jm], 14:[W.jm,W.kournas,W.edel], 15:[W.edel,W.kissamos,W.edel],
+  16:[W.edel,W.elafonissi,W.edel], 17:[W.edel,W.theriso,W.edel], 18:[W.edel,W.chq]
+};
+function setKm(day,txt){
+  document.querySelectorAll(`[data-kmday="${day}"]`).forEach(el=>el.textContent=txt);
+}
+setTimeout(()=>setKm(6,'🚗 ~345 km · 3h30'),0);
+Object.entries(DR).forEach(([day,pts])=>{
+  const coords=pts.map(p=>p[1]+','+p[0]).join(';');
+  fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=false`)
+    .then(r=>r.json())
+    .then(j=>{
+      if(j.code==='Ok' && j.routes && j.routes[0]){
+        const km=Math.round(j.routes[0].distance/1000);
+        const min=Math.round(j.routes[0].duration/60);
+        const h=Math.floor(min/60), m=min%60;
+        setKm(day,`🚗 ~${km} km · ${h?h+'h'+String(m).padStart(2,'0'):m+' min'}`);
+      }
+    })
+    .catch(()=>{});
+});
 
 // filter chipovi
 document.querySelectorAll('.chip[data-g]').forEach(ch=>{
@@ -208,6 +264,7 @@ for(let day=6; day<=18; day++){
   html += `<details class="day-block${isToday?' today':''}"${isToday?' open':''}>`;
   html += `<summary><span>${label} · ${day}.8. (${wd})`+
     (curBase?`<span class="stay">🏠 ${shortBase(curBase.n)}</span>`:'')+
+    `<span class="km" data-kmday="${day}"></span>`+
     (isToday?'<span class="today-badge">DANAS</span>':'')+`</span></summary>`;
   if(day===6){
     html += `<div class="budapest-note">Vožnja Zagreb → Budimpešta, noćenje kraj aerodroma, kupljena vinjeta i parking. (Nije na karti.)</div>`;
@@ -267,7 +324,7 @@ function dayCard(day,hdClass,prefix,startClosed){
   items.forEach(p=>{rows+=`<div class="d-item" data-idx="${P.indexOf(p)}">${p.ic||ICONS[p.g]} <span>${p.n}</span></div>`;});
   if(!nb && !items.length) rows+=`<div class="d-item" style="cursor:default">Slobodan dan 😎</div>`;
   return `<div class="dcard${startClosed?' closed':''}">`+
-    `<div class="dcard-hd ${hdClass}">${prefix}${lbl}<small>${day}.8. (${wd})</small><span class="tgl">▾</span></div>`+
+    `<div class="dcard-hd ${hdClass}">${prefix}${lbl}<small>${day}.8. (${wd})</small><span class="km" data-kmday="${day}"></span><span class="tgl">▾</span></div>`+
     `<div class="dcard-list">${rows}</div></div>`;
 }
 if(TODAY!==null){
