@@ -39,6 +39,49 @@
   .dot{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
     border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
   .dot span{transform:rotate(45deg);font-size:12px}
+  .chip.c-list{background:var(--deep)}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:360px;max-width:88vw;
+    background:var(--white);box-shadow:-8px 0 28px rgba(9,49,66,.4);z-index:1002;
+    transform:translateX(100%);transition:transform .25s ease;overflow-y:auto;
+    padding:16px 14px 60px;font-family:system-ui,sans-serif;}
+  .drawer.open{transform:translateX(0)}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .drawer-head h2{font-family:Georgia,serif;font-size:1.1rem;color:var(--deep)}
+  .drawer-close{border:none;background:#eef1f2;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;color:var(--deep)}
+  .day-block{border-bottom:1px solid #eee;}
+  .day-block summary{cursor:pointer;padding:10px 2px;font-weight:700;font-size:.88rem;color:var(--deep);
+    list-style:none;display:flex;justify-content:space-between;align-items:center;}
+  .day-block summary::-webkit-details-marker{display:none}
+  .day-block summary::after{content:'▾';font-size:.7rem;color:#9aa7ac;transition:transform .15s}
+  .day-block[open] summary::after{transform:rotate(180deg)}
+  .day-block.today summary{color:#0E7490}
+  .today-badge{background:#0E7490;color:#fff;font-size:.6rem;font-weight:700;letter-spacing:.04em;
+    padding:2px 7px;border-radius:999px;margin-left:6px;}
+  .item-row{display:flex;gap:8px;padding:7px 2px;cursor:pointer;border-radius:6px;align-items:flex-start;}
+  .item-row:hover{background:#f3f6f7}
+  .item-icon{font-size:.95rem;line-height:1.5;flex-shrink:0}
+  .item-name{font-weight:600;font-size:.82rem;color:var(--deep)}
+  .item-desc{font-size:.7rem;color:#66767c;margin-top:1px;line-height:1.3}
+  .budapest-note{font-size:.75rem;color:#66767c;padding:8px 2px;font-style:italic}
+  .stay{font-weight:400;color:#8a969b;font-size:.72rem;margin-left:7px}
+  .now-wrap{position:absolute;top:14px;right:14px;z-index:1001;font-family:system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  .dcard{background:var(--white);border-radius:14px;box-shadow:0 5px 18px rgba(9,49,66,.3);
+    width:250px;overflow:hidden;}
+  .dcard-hd{color:#fff;font-size:.78rem;font-weight:700;padding:8px 13px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;user-select:none;}
+  .dcard-hd small{font-weight:400;opacity:.9}
+  .dcard-hd .tgl{margin-left:auto;font-size:.65rem;opacity:.85;transition:transform .15s}
+  .dcard.closed .tgl{transform:rotate(-90deg)}
+  .hd-today{background:#0E7490}
+  .hd-tmr{background:#E3A81C;color:#4a3502}
+  .hd-tmr .tgl{opacity:.7}
+  .dcard-list{padding:7px 12px 9px}
+  .dcard.closed .dcard-list{display:none}
+  .d-item{font-size:.76rem;color:#3d4d54;padding:3px 0;cursor:pointer;display:flex;gap:6px;align-items:flex-start}
+  .d-item:hover{color:var(--base)}
+  .d-item.chk{font-weight:600}
+  @media (max-width:520px){.now-wrap{top:auto;bottom:70px}}
   @media (max-width:520px){.panel{padding:10px 12px}.panel h1{font-size:1rem}}
 </style>
 </head>
@@ -53,7 +96,18 @@
     <button class="chip c-sight" data-g="sight">🏛️ Znamenitosti</button>
     <button class="chip c-logi" data-g="logi">✈️ Logistika</button>
     <button class="chip c-food" data-g="food">🍴 Klopa</button>
+    <button class="chip c-list" id="listBtn">📋 Popis po danima</button>
   </div>
+</div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>Plan po danima</h2>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="drawer-close" id="expandAll" title="Proširi/zatvori sve" style="width:auto;padding:0 10px;font-size:.72rem;font-weight:600">Proširi sve</button>
+      <button class="drawer-close" id="drawerClose">✕</button>
+    </div>
+  </div>
+  <div id="dayList"></div>
 </div>
 <script>
 const map = L.map('map',{zoomControl:false}).setView([35.32,24.85],9);
@@ -65,45 +119,45 @@ const COLORS={base:'#C0392B',beach:'#1A87A8',sight:'#7D5BA6',logi:'#5D6D63',food
 const ICONS ={base:'🏠',beach:'🏖️',sight:'🏛️',logi:'✈️',food:'🍴'};
 const LABELS={base:'BAZA',beach:'PLAŽA',sight:'ZNAMENITOST',logi:'LOGISTIKA',food:'KLOPA'};
 
-function pin(g){return L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24],
-  html:`<div class="dot" style="background:${COLORS[g]}"><span>${ICONS[g]}</span></div>`});}
+function pin(g,ic){return L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24],
+  html:`<div class="dot" style="background:${COLORS[g]}"><span>${ic||ICONS[g]}</span></div>`});}
 
 const P=[
  // BAZE
- {g:'base',n:'Mylos Modern Apartments',c:[35.1864,25.7070],d:'Baza 1 · 7.–11.8. (4 noći) — Agios Nikolaos, Evropis 9. Check-in od 15 h, checkout do 11 h. PLAĆENO (€550,88, nepovratno). Privatni parking ispred vrata, ~15 min pješke do centra. Tel: +30 694 820 9800.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ0f6nHZ6BkBQRLg8N3FspYqo'},
- {g:'base',n:'John & Mary Suites',c:[35.3708,24.4737],d:'Baza 2 · 11.–14.8. (3 noći) — Rethymno, Melissinou 9, stara jezgra. Check-in od 14 h. Plaćanje ~€425 (kartica, NE gotovina). Parking javna garaža pored (~€15–22/dan, rezervirati!). Doručak u partner-restoranu 100 m. Tel: +30 21 0300 2211.',u:'https://www.google.com/maps/place/?q=place_id:ChIJj1iZ3Wh1mxQRQMcH6DTTML8'},
- {g:'base',n:'EDEL Luxury Apartments',c:[35.5092,24.0382],d:'Baza 3 · 14.–18.8. (4 noći) — Chania Town, Vamvakari 5 (mirni kvart, ~15 min hoda do stare luke). Check-in od 15 h, netko dočekuje na lokaciji. Kartica se tereti automatski (€586,04). Ulični parking. Domaćin Nikos: +30 690 626 6303.',u:'https://www.google.com/maps/place/?q=place_id:ChIJMYGYBKp9nBQRxcGEirzZfAM'},
+ {g:'base',n:'Mylos Modern Apartments',c:[35.1864,25.7070],d:'Baza 1 · 7.–11.8. (4 noći) — Agios Nikolaos, Evropis 9. Check-in od 15 h, checkout do 11 h. PLAĆENO (€550,88, nepovratno). Privatni parking ispred vrata, ~15 min pješke do centra. Tel: +30 694 820 9800.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ0f6nHZ6BkBQRLg8N3FspYqo',dd:[7,11]},
+ {g:'base',n:'John & Mary Suites',c:[35.3708,24.4737],d:'Baza 2 · 11.–14.8. (3 noći) — Rethymno, Melissinou 9, stara jezgra. Check-in od 14 h. Plaćanje ~€425 (kartica, NE gotovina). Parking javna garaža pored (~€15–22/dan, rezervirati!). Doručak u partner-restoranu 100 m. Tel: +30 21 0300 2211.',u:'https://www.google.com/maps/place/?q=place_id:ChIJj1iZ3Wh1mxQRQMcH6DTTML8',dd:[11,14]},
+ {g:'base',n:'EDEL Luxury Apartments',c:[35.5092,24.0382],d:'Baza 3 · 14.–18.8. (4 noći) — Chania Town, Vamvakari 5 (mirni kvart, ~15 min hoda do stare luke). Check-in od 15 h, netko dočekuje na lokaciji. Kartica se tereti automatski (€586,04). Ulični parking. Domaćin Nikos: +30 690 626 6303.',u:'https://www.google.com/maps/place/?q=place_id:ChIJMYGYBKp9nBQRxcGEirzZfAM',dd:[14,18]},
  // LOGISTIKA
- {g:'logi',n:'Zračna luka Chania (CHQ)',c:[35.5398,24.1404],d:'Dolazak 7.8. u 14:30 (FR186) · odlazak 18.8. u 9:25 (FR187 — auto predati do 7:15!). Natočiti gorivo prije predaje.',u:'https://maps.google.com/?cid=14495165300414243653'},
- {g:'logi',n:'Bali — pauza za kavu',c:[35.4106,24.7867],d:'Prvi dan, na pola puta CHQ→Agios (~1h20 vožnje). Ribarska lučica 3 min s VOE — kava s pogledom umjesto benzinske.',u:'https://www.google.com/maps/search/?api=1&query=Bali+Rethymno+Crete'},
- {g:'logi',n:'Elounda — brod za Spinalongu',c:[35.2654,25.7229],d:'8.8. · brodovi cijeli dan, ~€20/os. povratno. Poslije kupanje u Plaki.',u:'https://www.google.com/maps/search/?api=1&query=Elounda+port+Crete'},
- {g:'logi',n:'Kissamos — brod za Balos',c:[35.5030,23.6470],d:'15.8. · izletni brod Balos + Gramvousa ~€35/os. (makadam autom NE — osiguranje ne pokriva).',u:'https://www.google.com/maps/search/?api=1&query=Kissamos+port+Balos+boat'},
+ {g:'logi',n:'Zračna luka Chania (CHQ)',c:[35.5398,24.1404],d:'Dolazak 7.8. u 14:30 (FR186) · odlazak 18.8. u 9:25 (FR187 — auto predati do 7:15!). Natočiti gorivo prije predaje.',u:'https://maps.google.com/?cid=14495165300414243653',dl:[7,18]},
+ {g:'logi',ic:'☕',n:'Bali — pauza za kavu',c:[35.4106,24.7867],d:'Prvi dan, na pola puta CHQ→Agios (~1h20 vožnje). Ribarska lučica 3 min s VOE — kava s pogledom umjesto benzinske.',u:'https://www.google.com/maps/search/?api=1&query=Bali+Rethymno+Crete',dd:[7,7]},
+ {g:'logi',ic:'⛴️',n:'Elounda — brod za Spinalongu',c:[35.2654,25.7229],d:'8.8. · brodovi cijeli dan, ~€20/os. povratno. Poslije kupanje u Plaki.',u:'https://www.google.com/maps/search/?api=1&query=Elounda+port+Crete',dd:[8,8]},
+ {g:'logi',ic:'⛴️',n:'Kissamos — brod za Balos',c:[35.5030,23.6470],d:'15.8. · izletni brod Balos + Gramvousa ~€35/os. (makadam autom NE — osiguranje ne pokriva).',u:'https://www.google.com/maps/search/?api=1&query=Kissamos+port+Balos+boat',dd:[15,15]},
  // PLAŽE
- {g:'beach',n:'Voulisma',c:[35.1253,25.7444],d:'9.8. · zlatni pijesak, tirkiz, 15 min od Agiosa. Ležaljke ~€30/par.',u:'https://www.google.com/maps/search/?api=1&query=Voulisma+beach+Crete'},
- {g:'beach',n:'Preveli',c:[35.1526,24.4739],d:'12.8. · palme + rijeka koja se ulijeva u more. 20 min staze — tenisice! Ponijeti vodu i hranu.',u:'https://www.google.com/maps/search/?api=1&query=Preveli+beach+Crete'},
- {g:'beach',n:'Balos',c:[35.5793,23.5887],d:'15.8. · najfotografiranija laguna Grčke. Ići brodom iz Kissamosa.',u:'https://www.google.com/maps/search/?api=1&query=Balos+lagoon+Crete'},
- {g:'beach',n:'Elafonissi',c:[35.2712,23.5413],d:'16.8. · ružičasti pijesak. 1h15 vožnje kroz klanac Topolia. Doći do 9 h ILI poslije 15 h.',u:'https://www.google.com/maps/search/?api=1&query=Elafonissi+beach+Crete'},
- {g:'beach',n:'Falassarna (alternativa)',c:[35.4920,23.5807],d:'Rezerva za 16.8. ako ste umorni — bliža i mirnija od Elafonissija. Zalasci sunca top.',u:'https://www.google.com/maps/search/?api=1&query=Falassarna+beach+Crete'},
- {g:'beach',n:'Seitan Limania (opcija)',c:[35.5518,24.1934],d:'17.8. opcija · fjord-uvala 30 min od Chanije. Silazak po stijenama — ili samo vidikovac.',u:'https://www.google.com/maps/search/?api=1&query=Seitan+Limania+Crete'},
- {g:'beach',n:'Vai (opcija)',c:[35.2540,26.2640],d:'10.8. opcija · najveća palmina šuma Europe iza plaže. 1h30 od Agiosa — samo ako dođe volja.',u:'https://www.google.com/maps/search/?api=1&query=Vai+beach+Crete'},
+ {g:'beach',n:'Voulisma',c:[35.1253,25.7444],d:'9.8. · zlatni pijesak, tirkiz, 15 min od Agiosa. Ležaljke ~€30/par.',u:'https://www.google.com/maps/search/?api=1&query=Voulisma+beach+Crete',dd:[9,9]},
+ {g:'beach',n:'Preveli',c:[35.1526,24.4739],d:'12.8. · palme + rijeka koja se ulijeva u more. 20 min staze — tenisice! Ponijeti vodu i hranu.',u:'https://www.google.com/maps/search/?api=1&query=Preveli+beach+Crete',dd:[12,12]},
+ {g:'beach',n:'Balos',c:[35.5793,23.5887],d:'15.8. · najfotografiranija laguna Grčke. Ići brodom iz Kissamosa.',u:'https://www.google.com/maps/search/?api=1&query=Balos+lagoon+Crete',dd:[15,15]},
+ {g:'beach',n:'Elafonissi',c:[35.2712,23.5413],d:'16.8. · ružičasti pijesak. 1h15 vožnje kroz klanac Topolia. Doći do 9 h ILI poslije 15 h.',u:'https://www.google.com/maps/search/?api=1&query=Elafonissi+beach+Crete',dd:[16,16]},
+ {g:'beach',n:'Falassarna (alternativa)',c:[35.4920,23.5807],d:'Rezerva za 16.8. ako ste umorni — bliža i mirnija od Elafonissija. Zalasci sunca top.',u:'https://www.google.com/maps/search/?api=1&query=Falassarna+beach+Crete',dd:[16,16]},
+ {g:'beach',n:'Seitan Limania (opcija)',c:[35.5518,24.1934],d:'17.8. opcija · fjord-uvala 30 min od Chanije. Silazak po stijenama — ili samo vidikovac.',u:'https://www.google.com/maps/search/?api=1&query=Seitan+Limania+Crete',dd:[17,17]},
+ {g:'beach',n:'Vai (opcija)',c:[35.2540,26.2640],d:'10.8. opcija · najveća palmina šuma Europe iza plaže. 1h30 od Agiosa — samo ako dođe volja.',u:'https://www.google.com/maps/search/?api=1&query=Vai+beach+Crete',dd:[10,10]},
  // KLOPA (iz videa "24 Hours In Crete — Chania food tour")
- {g:'food',n:'Bougatsa Iordanis',c:[35.5129,24.0199],d:'Doručak-institucija od 1924. — bougatsa s mizithrom. SAMO do 14:30! Idealno 15.8. u 6–7 h na putu za Kissamos, ili 17.8. lijeni doručak. Ocjena 4,5 (4.200 rec.).',u:'https://maps.google.com/?cid=5729927824641119435'},
- {g:'food',n:'Delish Food Streat Story',c:[35.5150,24.0204],d:'Najbolji gyros i skepasti u gradu (4,6). Otvara tek 17 h · NEDJELJOM ZATVORENO (16.8.!). Plan: večera 14. ili 15.8.',u:'https://maps.google.com/?cid=9447032073407591903'},
- {g:'food',n:'Domenico Gelato & Coffee',c:[35.5175,24.0153],d:'Rolani sladoled rađen pred tobom, stara jezgra (4,8). Do ponoći — uklopiti u bilo koju večernju šetnju lukom.',u:'https://maps.google.com/?cid=16616126486308243580'},
- {g:'food',n:'Ta Kalamakia',c:[35.5125,24.0166],d:'Ražnjići na živom žaru, jeftino i top (4,8). Iza autobusnog kolodvora. Od 14 h · nedjeljom zatvoreno.',u:'https://maps.google.com/?cid=13294342534872075665'},
- {g:'food',n:'Taverna Leventogiannis',c:[35.4111,23.9832],d:'Selo Theriso, ~35 min kroz klanac (asfalt). Vlastita sušnica, jogurt s medom od ruže. Plan: ručak 17.8. + vožnja klancem. NAZVATI dan prije: +30 697 460 0855.',u:'https://maps.google.com/?cid=14392617155152595406'},
- {g:'food',n:'Taverna Spilios',c:[35.4814,23.5895],d:'Uz plažu Falassarna, veličanstven zalazak sunca (4,7). Preporuka: rezervacija obavezna, cijene malo više ali toga vrijedne. Saganaki sir top. 13–23 h. Plan: 16.8. ako se ide na Falassarnu umjesto Elafonissija.',u:'https://www.google.com/maps/place/?q=place_id:ChIJE_DBOrzwnBQRiqCmF_NIQ1w'},
- {g:'food',n:'Taverna Stomio',c:[35.3303,23.5595],d:'Odmah na izlazu iz Elafonissija, obiteljska (4,9). Idealno za ručak/kasni ručak nakon plaže — kruh i desert na kuću. NEDJELJOM ZATVORENO (16.8.!). 12–22 h.',u:'https://www.google.com/maps/place/?q=place_id:ChIJDVv3lA_mnBQR1Qly24Vj-kA'},
- {g:'food',n:'To Antikristo',c:[35.4880,23.9925],d:'Janjetina antikristo uz vatru — vrhunac (4,6). PONEDJELJKOM ZATVORENO (17.8.!) → ići 15.8. navečer (do 22 h) ili 16.8. (13–21). Janjetinu NARUČITI unaprijed: +30 2821 072700. Izvan grada, treba auto.',u:'https://maps.google.com/?cid=4837371414238892938'},
+ {g:'food',n:'Bougatsa Iordanis',c:[35.5129,24.0199],d:'Doručak-institucija od 1924. — bougatsa s mizithrom. SAMO do 14:30! Idealno 15.8. u 6–7 h na putu za Kissamos, ili 17.8. lijeni doručak. Ocjena 4,5 (4.200 rec.).',u:'https://maps.google.com/?cid=5729927824641119435',dd:[15,17]},
+ {g:'food',n:'Delish Food Streat Story',c:[35.5150,24.0204],d:'Najbolji gyros i skepasti u gradu (4,6). Otvara tek 17 h · NEDJELJOM ZATVORENO (16.8.!). Plan: večera 14. ili 15.8.',u:'https://maps.google.com/?cid=9447032073407591903',dd:[14,15]},
+ {g:'food',n:'Domenico Gelato & Coffee',c:[35.5175,24.0153],d:'Rolani sladoled rađen pred tobom, stara jezgra (4,8). Do ponoći — uklopiti u bilo koju večernju šetnju lukom.',u:'https://maps.google.com/?cid=16616126486308243580',dd:[14,17]},
+ {g:'food',n:'Ta Kalamakia',c:[35.5125,24.0166],d:'Ražnjići na živom žaru, jeftino i top (4,8). Iza autobusnog kolodvora. Od 14 h · nedjeljom zatvoreno.',u:'https://maps.google.com/?cid=13294342534872075665',dd:[14,17]},
+ {g:'food',n:'Taverna Leventogiannis',c:[35.4111,23.9832],d:'Selo Theriso, ~35 min kroz klanac (asfalt). Vlastita sušnica, jogurt s medom od ruže. Plan: ručak 17.8. + vožnja klancem. NAZVATI dan prije: +30 697 460 0855.',u:'https://maps.google.com/?cid=14392617155152595406',dd:[17,17]},
+ {g:'food',n:'Taverna Spilios',c:[35.4814,23.5895],d:'Uz plažu Falassarna, veličanstven zalazak sunca (4,7). Preporuka: rezervacija obavezna, cijene malo više ali toga vrijedne. Saganaki sir top. 13–23 h. Plan: 16.8. ako se ide na Falassarnu umjesto Elafonissija.',u:'https://www.google.com/maps/place/?q=place_id:ChIJE_DBOrzwnBQRiqCmF_NIQ1w',dd:[16,16]},
+ {g:'food',n:'Taverna Stomio',c:[35.3303,23.5595],d:'Odmah na izlazu iz Elafonissija, obiteljska (4,9). Idealno za ručak/kasni ručak nakon plaže — kruh i desert na kuću. NEDJELJOM ZATVORENO (16.8.!). 12–22 h.',u:'https://www.google.com/maps/place/?q=place_id:ChIJDVv3lA_mnBQR1Qly24Vj-kA',dd:[16,16]},
+ {g:'food',n:'To Antikristo',c:[35.4880,23.9925],d:'Janjetina antikristo uz vatru — vrhunac (4,6). PONEDJELJKOM ZATVORENO (17.8.!) → ići 15.8. navečer (do 22 h) ili 16.8. (13–21). Janjetinu NARUČITI unaprijed: +30 2821 072700. Izvan grada, treba auto.',u:'https://maps.google.com/?cid=4837371414238892938',dd:[15,16]},
  // ZNAMENITOSTI
- {g:'sight',n:'Zeusova spilja (Diktaion Andron)',c:[35.1629,25.4450],d:'10.8. opcija · mitsko rodno mjesto Zeusa, visoravan Lasithi (~1 h od Agiosa). PONOVNO OTVORENA 5/2026 nakon 2 g. radova. Strmi uspon 15 min + stepenice — tenisice! Gotovina za parking/ulaz. 10:30–17:30, utorkom zatvoreno.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ3Vq5GT-ImhQR7TsLoXBD1Kk'},
- {g:'sight',n:'Jezero Voulismeni',c:[35.1908,25.7174],d:'Srce Agiosa — večere i kava uz jezero. Taverne red dalje od prve linije = jeftinije.',u:'https://www.google.com/maps/search/?api=1&query=Lake+Voulismeni+Agios+Nikolaos'},
- {g:'sight',n:'Spinalonga',c:[35.2972,25.7383],d:'8.8. · venecijanska tvrđava i otok gubavaca. Ulaz €20. Vruće — voda i šešir!',u:'https://www.google.com/maps/search/?api=1&query=Spinalonga+island'},
- {g:'sight',n:'Knossos',c:[35.2980,25.1628],d:'11.8. (dan selidbe) · minojska palača, 4.000 g. Ulaz €20 — EU putovnica = pola cijene! Doći do 10 h, nema hlada.',u:'https://www.google.com/maps/search/?api=1&query=Knossos+palace'},
- {g:'sight',n:'Arheološki muzej Heraklion',c:[35.3390,25.1371],d:'11.8. · freske s Knossosa su OVDJE. 1,5–2 h obilaska, pa ručak u centru.',u:'https://www.google.com/maps/search/?api=1&query=Heraklion+Archaeological+Museum'},
- {g:'sight',n:'Fortezza Rethymno',c:[35.3720,24.4711],d:'13.8. · venecijanska tvrđava, ulaz €5 — najbolje u predvečerje. Poslije stara jezgra i lučica.',u:'https://www.google.com/maps/search/?api=1&query=Fortezza+Rethymno'},
- {g:'sight',n:'Samostan Arkadi (opcija)',c:[35.3099,24.6290],d:'13.8. opcija · simbol kretskog otpora, ulaz €4. Prije 10 h — prije buseva.',u:'https://www.google.com/maps/search/?api=1&query=Arkadi+Monastery'},
- {g:'sight',n:'Stara venecijanska luka Chania',c:[35.5172,24.0176],d:'14.–17.8. · šetnja do svjetionika u zalazak, oproštajna večera 17.8. Gyros u uličicama iza luke €4–5.',u:'https://www.google.com/maps/search/?api=1&query=Old+Venetian+Harbour+Chania'},
+ {g:'sight',n:'Zeusova spilja (Diktaion Andron)',c:[35.1629,25.4450],d:'10.8. opcija · mitsko rodno mjesto Zeusa, visoravan Lasithi (~1 h od Agiosa). PONOVNO OTVORENA 5/2026 nakon 2 g. radova. Strmi uspon 15 min + stepenice — tenisice! Gotovina za parking/ulaz. 10:30–17:30, utorkom zatvoreno.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ3Vq5GT-ImhQR7TsLoXBD1Kk',dd:[10,10]},
+ {g:'sight',n:'Jezero Voulismeni',c:[35.1908,25.7174],d:'Srce Agiosa — večere i kava uz jezero. Taverne red dalje od prve linije = jeftinije.',u:'https://www.google.com/maps/search/?api=1&query=Lake+Voulismeni+Agios+Nikolaos',dd:[7,11]},
+ {g:'sight',n:'Spinalonga',c:[35.2972,25.7383],d:'8.8. · venecijanska tvrđava i otok gubavaca. Ulaz €20. Vruće — voda i šešir!',u:'https://www.google.com/maps/search/?api=1&query=Spinalonga+island',dd:[8,8]},
+ {g:'sight',n:'Knossos',c:[35.2980,25.1628],d:'11.8. (dan selidbe) · minojska palača, 4.000 g. Ulaz €20 — EU putovnica = pola cijene! Doći do 10 h, nema hlada.',u:'https://www.google.com/maps/search/?api=1&query=Knossos+palace',dd:[11,11]},
+ {g:'sight',n:'Arheološki muzej Heraklion',c:[35.3390,25.1371],d:'11.8. · freske s Knossosa su OVDJE. 1,5–2 h obilaska, pa ručak u centru.',u:'https://www.google.com/maps/search/?api=1&query=Heraklion+Archaeological+Museum',dd:[11,11]},
+ {g:'sight',n:'Fortezza Rethymno',c:[35.3720,24.4711],d:'13.8. · venecijanska tvrđava, ulaz €5 — najbolje u predvečerje. Poslije stara jezgra i lučica.',u:'https://www.google.com/maps/search/?api=1&query=Fortezza+Rethymno',dd:[13,13]},
+ {g:'sight',n:'Samostan Arkadi (opcija)',c:[35.3099,24.6290],d:'13.8. opcija · simbol kretskog otpora, ulaz €4. Prije 10 h — prije buseva.',u:'https://www.google.com/maps/search/?api=1&query=Arkadi+Monastery',dd:[13,13]},
+ {g:'sight',n:'Stara venecijanska luka Chania',c:[35.5172,24.0176],d:'14.–17.8. · šetnja do svjetionika u zalazak, oproštajna večera 17.8. Gyros u uličicama iza luke €4–5.',u:'https://www.google.com/maps/search/?api=1&query=Old+Venetian+Harbour+Chania',dd:[14,17]},
 ];
 
 const groups={base:L.layerGroup().addTo(map),beach:L.layerGroup().addTo(map),
@@ -111,7 +165,7 @@ const groups={base:L.layerGroup().addTo(map),beach:L.layerGroup().addTo(map),
               food:L.layerGroup().addTo(map)};
 
 P.forEach(p=>{
-  L.marker(p.c,{icon:pin(p.g)}).bindPopup(
+  p.marker = L.marker(p.c,{icon:pin(p.g,p.ic)}).bindPopup(
     `<div class="pp"><span class="tag" style="color:${COLORS[p.g]}">${LABELS[p.g]}</span><br>`+
     `<b>${p.n}</b><p>${p.d}</p><a href="${p.u}" target="_blank">Otvori u Google Maps →</a></div>`
   ).addTo(groups[p.g]);
@@ -122,13 +176,120 @@ L.polyline([[35.5398,24.1404],[35.1864,25.7070],[35.3708,24.4737],[35.5092,24.03
   {color:'#C0392B',weight:2.5,dashArray:'7 7',opacity:.65}).addTo(map);
 
 // filter chipovi
-document.querySelectorAll('.chip').forEach(ch=>{
+document.querySelectorAll('.chip[data-g]').forEach(ch=>{
   ch.addEventListener('click',()=>{
     const g=ch.dataset.g;
     if(map.hasLayer(groups[g])){map.removeLayer(groups[g]);ch.classList.add('off');}
     else{map.addLayer(groups[g]);ch.classList.remove('off');}
   });
 });
+
+// popis po danima
+const WD=['ned','pon','uto','sri','čet','pet','sub'];
+function todayDay(){
+  const t=new Date();
+  if(t.getFullYear()===2026 && t.getMonth()===7 && t.getDate()>=6 && t.getDate()<=18) return t.getDate();
+  return null;
+}
+const TODAY=todayDay();
+const dayList=document.getElementById('dayList');
+let html='';
+const shortBase=n=>n.replace(' Modern Apartments','').replace(' Luxury Apartments','').replace(' Suites','');
+for(let day=6; day<=18; day++){
+  const items=P.filter(p=>p.g!=='base' && ((p.dl && p.dl.includes(day)) || (!p.dl && p.dd && day>=p.dd[0] && day<=p.dd[1])));
+  const bases=P.filter(p=>p.g==='base' && p.dd && day>=p.dd[0] && day<=p.dd[1]);
+  const curBase=bases.find(b=>day>b.dd[0]);          // tu smo se probudili
+  const newBase=bases.find(b=>day===b.dd[0]);        // danas check-in → akcija
+  const wd=WD[new Date(2026,7,day).getDay()];
+  const isToday=day===TODAY;
+  const label = day===6 ? 'Zagreb → Budimpešta' : `Dan ${day-5}`;
+  html += `<details class="day-block${isToday?' today':''}"${isToday?' open':''}>`;
+  html += `<summary><span>${label} · ${day}.8. (${wd})`+
+    (curBase?`<span class="stay">🏠 ${shortBase(curBase.n)}</span>`:'')+
+    (isToday?'<span class="today-badge">DANAS</span>':'')+`</span></summary>`;
+  if(day===6){
+    html += `<div class="budapest-note">Vožnja Zagreb → Budimpešta, noćenje kraj aerodroma, kupljena vinjeta i parking. (Nije na karti.)</div>`;
+  }
+  if(newBase){
+    html += `<div class="item-row" data-idx="${P.indexOf(newBase)}"><span class="item-icon">🏠</span>`+
+      `<div><div class="item-name">Check-in: ${newBase.n}</div><div class="item-desc">${newBase.d.length>90?newBase.d.slice(0,90)+'…':newBase.d}</div></div></div>`;
+  }
+  items.forEach((p,i)=>{
+    html += `<div class="item-row" data-idx="${P.indexOf(p)}"><span class="item-icon">${p.ic||ICONS[p.g]}</span>`+
+      `<div><div class="item-name">${p.n}</div><div class="item-desc">${p.d.length>90?p.d.slice(0,90)+'…':p.d}</div></div></div>`;
+  });
+  if(day!==6 && items.length===0 && !newBase){
+    html += `<div class="budapest-note">Nema fiksnih točaka ovog dana — slobodno/rezerva.</div>`;
+  }
+  html += `</details>`;
+}
+dayList.innerHTML=html;
+
+dayList.querySelectorAll('.item-row').forEach(row=>{
+  row.addEventListener('click',()=>{
+    const p=P[+row.dataset.idx];
+    map.flyTo(p.c,14,{duration:.6});
+    Object.keys(groups).forEach(g=>{ if(!map.hasLayer(groups[g])){map.addLayer(groups[g]); document.querySelector(`.chip[data-g="${g}"]`).classList.remove('off');} });
+    setTimeout(()=>p.marker.openPopup(),650);
+    if(window.innerWidth<700) document.getElementById('drawer').classList.remove('open');
+  });
+});
+
+const drawer=document.getElementById('drawer');
+document.getElementById('listBtn').addEventListener('click',()=>{
+  drawer.classList.add('open');
+  const t=dayList.querySelector('.day-block.today');
+  if(t){ t.open=true; setTimeout(()=>t.scrollIntoView({behavior:'smooth',block:'start'}),260); }
+});
+document.getElementById('drawerClose').addEventListener('click',()=>drawer.classList.remove('open'));
+
+const expandBtn=document.getElementById('expandAll');
+expandBtn.addEventListener('click',()=>{
+  const blocks=[...dayList.querySelectorAll('.day-block')];
+  const anyClosed=blocks.some(b=>!b.open);
+  blocks.forEach(b=>b.open=anyClosed);
+  expandBtn.textContent=anyClosed?'Zatvori sve':'Proširi sve';
+});
+
+// kutni prikaz: danas (crveno) + poslije 21 h sutra (žuto), oba sklopiva
+function dayItems(day){
+  return P.filter(p=>p.g!=='base' && ((p.dl && p.dl.includes(day)) || (!p.dl && p.dd && day>=p.dd[0] && day<=p.dd[1])));
+}
+function dayCard(day,hdClass,prefix,startClosed){
+  const wd=WD[new Date(2026,7,day).getDay()];
+  const lbl = day===6 ? 'Budimpešta' : `Dan ${day-5}`;
+  const items=dayItems(day);
+  const nb=P.find(p=>p.g==='base' && p.dd && day===p.dd[0]);
+  let rows='';
+  if(nb) rows+=`<div class="d-item chk" data-idx="${P.indexOf(nb)}">🏠 Check-in: ${shortBase(nb.n)}</div>`;
+  items.forEach(p=>{rows+=`<div class="d-item" data-idx="${P.indexOf(p)}">${p.ic||ICONS[p.g]} <span>${p.n}</span></div>`;});
+  if(!nb && !items.length) rows+=`<div class="d-item" style="cursor:default">Slobodan dan 😎</div>`;
+  return `<div class="dcard${startClosed?' closed':''}">`+
+    `<div class="dcard-hd ${hdClass}">${prefix}${lbl}<small>${day}.8. (${wd})</small><span class="tgl">▾</span></div>`+
+    `<div class="dcard-list">${rows}</div></div>`;
+}
+if(TODAY!==null){
+  const wrap=document.createElement('div');
+  wrap.className='now-wrap';
+  let inner=dayCard(TODAY,'hd-today','',false);
+  const hour=new Date().getHours();
+  if(hour>=21 && TODAY<18){
+    inner+=dayCard(TODAY+1,'hd-tmr','Sutra · ',false);
+  }
+  wrap.innerHTML=inner;
+  document.body.appendChild(wrap);
+  wrap.querySelectorAll('.dcard-hd').forEach(hd=>{
+    hd.addEventListener('click',()=>hd.parentElement.classList.toggle('closed'));
+  });
+  wrap.querySelectorAll('.d-item[data-idx]').forEach(el=>{
+    el.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      const p=P[+el.dataset.idx];
+      map.flyTo(p.c,14,{duration:.6});
+      setTimeout(()=>p.marker.openPopup(),650);
+    });
+  });
+}
 </script>
 </body>
 </html>
