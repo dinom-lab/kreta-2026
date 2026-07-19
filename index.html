@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kreta 2026 — karta puta</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --sea:#0E4D64; --deep:#093142; --sand:#E8D5A3; --white:#FDFCF8;
+    --base:#C0392B; --beach:#1A87A8; --sight:#7D5BA6; --logi:#5D6D63; --food:#D9821A;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;font-family:Georgia,'Times New Roman',serif;background:var(--deep)}
+  #map{height:100%;width:100%}
+  .panel{
+    position:absolute;top:14px;left:14px;right:14px;z-index:1000;
+    background:var(--white);border-radius:14px;padding:14px 16px 12px;
+    box-shadow:0 6px 24px rgba(9,49,66,.35);max-width:430px;
+  }
+  .panel h1{font-size:1.15rem;color:var(--deep);letter-spacing:.02em}
+  .panel h1 span{color:var(--base)}
+  .panel p{font-size:.78rem;color:#5a6b72;margin-top:2px;font-family:system-ui,sans-serif}
+  .chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;font-family:system-ui,sans-serif}
+  .chip{
+    border:none;cursor:pointer;font-size:.74rem;font-weight:600;
+    padding:5px 11px;border-radius:999px;color:#fff;opacity:1;transition:opacity .15s;
+  }
+  .chip.off{opacity:.3}
+  .chip.c-base{background:var(--base)} .chip.c-beach{background:var(--beach)}
+  .chip.c-sight{background:var(--sight)} .chip.c-logi{background:var(--logi)}
+  .chip.c-food{background:var(--food)}
+  .leaflet-popup-content-wrapper{border-radius:10px;font-family:system-ui,sans-serif}
+  .pp b{font-size:.92rem;color:var(--deep)}
+  .pp .tag{font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .pp p{font-size:.8rem;color:#3d4d54;margin:4px 0}
+  .pp a{font-size:.78rem;color:var(--sea);font-weight:600}
+  .dot{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+    border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+  .dot span{transform:rotate(45deg);font-size:12px}
+  @media (max-width:520px){.panel{padding:10px 12px}.panel h1{font-size:1rem}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h1>KRETA <span>7.–18.8.2026.</span> — Dino &amp; Dolores</h1>
+  <p>Istok → zapad · 3 baze · klikni točku za detalje i Google Maps link</p>
+  <div class="chips">
+    <button class="chip c-base" data-g="base">🏠 Baze</button>
+    <button class="chip c-beach" data-g="beach">🏖️ Plaže</button>
+    <button class="chip c-sight" data-g="sight">🏛️ Znamenitosti</button>
+    <button class="chip c-logi" data-g="logi">✈️ Logistika</button>
+    <button class="chip c-food" data-g="food">🍴 Klopa</button>
+  </div>
+</div>
+<script>
+const map = L.map('map',{zoomControl:false}).setView([35.32,24.85],9);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
+  attribution:'&copy; OpenStreetMap &copy; CARTO',maxZoom:18}).addTo(map);
+
+const COLORS={base:'#C0392B',beach:'#1A87A8',sight:'#7D5BA6',logi:'#5D6D63',food:'#D9821A'};
+const ICONS ={base:'🏠',beach:'🏖️',sight:'🏛️',logi:'✈️',food:'🍴'};
+const LABELS={base:'BAZA',beach:'PLAŽA',sight:'ZNAMENITOST',logi:'LOGISTIKA',food:'KLOPA'};
+
+function pin(g){return L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24],
+  html:`<div class="dot" style="background:${COLORS[g]}"><span>${ICONS[g]}</span></div>`});}
+
+const P=[
+ // BAZE
+ {g:'base',n:'Mylos Modern Apartments',c:[35.1864,25.7070],d:'Baza 1 · 7.–11.8. (4 noći) — Agios Nikolaos, Evropis 9. Check-in od 15 h, checkout do 11 h. PLAĆENO (€550,88, nepovratno). Privatni parking ispred vrata, ~15 min pješke do centra. Tel: +30 694 820 9800.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ0f6nHZ6BkBQRLg8N3FspYqo'},
+ {g:'base',n:'John & Mary Suites',c:[35.3708,24.4737],d:'Baza 2 · 11.–14.8. (3 noći) — Rethymno, Melissinou 9, stara jezgra. Check-in od 14 h. Plaćanje ~€425 (kartica, NE gotovina). Parking javna garaža pored (~€15–22/dan, rezervirati!). Doručak u partner-restoranu 100 m. Tel: +30 21 0300 2211.',u:'https://www.google.com/maps/place/?q=place_id:ChIJj1iZ3Wh1mxQRQMcH6DTTML8'},
+ {g:'base',n:'EDEL Luxury Apartments',c:[35.5092,24.0382],d:'Baza 3 · 14.–18.8. (4 noći) — Chania Town, Vamvakari 5 (mirni kvart, ~15 min hoda do stare luke). Check-in od 15 h, netko dočekuje na lokaciji. Kartica se tereti automatski (€586,04). Ulični parking. Domaćin Nikos: +30 690 626 6303.',u:'https://www.google.com/maps/place/?q=place_id:ChIJMYGYBKp9nBQRxcGEirzZfAM'},
+ // LOGISTIKA
+ {g:'logi',n:'Zračna luka Chania (CHQ)',c:[35.5398,24.1404],d:'Dolazak 7.8. u 14:30 (FR186) · odlazak 18.8. u 9:25 (FR187 — auto predati do 7:15!). Natočiti gorivo prije predaje.',u:'https://maps.google.com/?cid=14495165300414243653'},
+ {g:'logi',n:'Bali — pauza za kavu',c:[35.4106,24.7867],d:'Prvi dan, na pola puta CHQ→Agios (~1h20 vožnje). Ribarska lučica 3 min s VOE — kava s pogledom umjesto benzinske.',u:'https://www.google.com/maps/search/?api=1&query=Bali+Rethymno+Crete'},
+ {g:'logi',n:'Elounda — brod za Spinalongu',c:[35.2654,25.7229],d:'8.8. · brodovi cijeli dan, ~€20/os. povratno. Poslije kupanje u Plaki.',u:'https://www.google.com/maps/search/?api=1&query=Elounda+port+Crete'},
+ {g:'logi',n:'Kissamos — brod za Balos',c:[35.5030,23.6470],d:'15.8. · izletni brod Balos + Gramvousa ~€35/os. (makadam autom NE — osiguranje ne pokriva).',u:'https://www.google.com/maps/search/?api=1&query=Kissamos+port+Balos+boat'},
+ // PLAŽE
+ {g:'beach',n:'Voulisma',c:[35.1253,25.7444],d:'9.8. · zlatni pijesak, tirkiz, 15 min od Agiosa. Ležaljke ~€30/par.',u:'https://www.google.com/maps/search/?api=1&query=Voulisma+beach+Crete'},
+ {g:'beach',n:'Preveli',c:[35.1526,24.4739],d:'12.8. · palme + rijeka koja se ulijeva u more. 20 min staze — tenisice! Ponijeti vodu i hranu.',u:'https://www.google.com/maps/search/?api=1&query=Preveli+beach+Crete'},
+ {g:'beach',n:'Balos',c:[35.5793,23.5887],d:'15.8. · najfotografiranija laguna Grčke. Ići brodom iz Kissamosa.',u:'https://www.google.com/maps/search/?api=1&query=Balos+lagoon+Crete'},
+ {g:'beach',n:'Elafonissi',c:[35.2712,23.5413],d:'16.8. · ružičasti pijesak. 1h15 vožnje kroz klanac Topolia. Doći do 9 h ILI poslije 15 h.',u:'https://www.google.com/maps/search/?api=1&query=Elafonissi+beach+Crete'},
+ {g:'beach',n:'Falassarna (alternativa)',c:[35.4920,23.5807],d:'Rezerva za 16.8. ako ste umorni — bliža i mirnija od Elafonissija. Zalasci sunca top.',u:'https://www.google.com/maps/search/?api=1&query=Falassarna+beach+Crete'},
+ {g:'beach',n:'Seitan Limania (opcija)',c:[35.5518,24.1934],d:'17.8. opcija · fjord-uvala 30 min od Chanije. Silazak po stijenama — ili samo vidikovac.',u:'https://www.google.com/maps/search/?api=1&query=Seitan+Limania+Crete'},
+ {g:'beach',n:'Vai (opcija)',c:[35.2540,26.2640],d:'10.8. opcija · najveća palmina šuma Europe iza plaže. 1h30 od Agiosa — samo ako dođe volja.',u:'https://www.google.com/maps/search/?api=1&query=Vai+beach+Crete'},
+ // KLOPA (iz videa "24 Hours In Crete — Chania food tour")
+ {g:'food',n:'Bougatsa Iordanis',c:[35.5129,24.0199],d:'Doručak-institucija od 1924. — bougatsa s mizithrom. SAMO do 14:30! Idealno 15.8. u 6–7 h na putu za Kissamos, ili 17.8. lijeni doručak. Ocjena 4,5 (4.200 rec.).',u:'https://maps.google.com/?cid=5729927824641119435'},
+ {g:'food',n:'Delish Food Streat Story',c:[35.5150,24.0204],d:'Najbolji gyros i skepasti u gradu (4,6). Otvara tek 17 h · NEDJELJOM ZATVORENO (16.8.!). Plan: večera 14. ili 15.8.',u:'https://maps.google.com/?cid=9447032073407591903'},
+ {g:'food',n:'Domenico Gelato & Coffee',c:[35.5175,24.0153],d:'Rolani sladoled rađen pred tobom, stara jezgra (4,8). Do ponoći — uklopiti u bilo koju večernju šetnju lukom.',u:'https://maps.google.com/?cid=16616126486308243580'},
+ {g:'food',n:'Ta Kalamakia',c:[35.5125,24.0166],d:'Ražnjići na živom žaru, jeftino i top (4,8). Iza autobusnog kolodvora. Od 14 h · nedjeljom zatvoreno.',u:'https://maps.google.com/?cid=13294342534872075665'},
+ {g:'food',n:'Taverna Leventogiannis',c:[35.4111,23.9832],d:'Selo Theriso, ~35 min kroz klanac (asfalt). Vlastita sušnica, jogurt s medom od ruže. Plan: ručak 17.8. + vožnja klancem. NAZVATI dan prije: +30 697 460 0855.',u:'https://maps.google.com/?cid=14392617155152595406'},
+ {g:'food',n:'To Antikristo',c:[35.4880,23.9925],d:'Janjetina antikristo uz vatru — vrhunac (4,6). PONEDJELJKOM ZATVORENO (17.8.!) → ići 15.8. navečer (do 22 h) ili 16.8. (13–21). Janjetinu NARUČITI unaprijed: +30 2821 072700. Izvan grada, treba auto.',u:'https://maps.google.com/?cid=4837371414238892938'},
+ // ZNAMENITOSTI
+ {g:'sight',n:'Zeusova spilja (Diktaion Andron)',c:[35.1629,25.4450],d:'10.8. opcija · mitsko rodno mjesto Zeusa, visoravan Lasithi (~1 h od Agiosa). PONOVNO OTVORENA 5/2026 nakon 2 g. radova. Strmi uspon 15 min + stepenice — tenisice! Gotovina za parking/ulaz. 10:30–17:30, utorkom zatvoreno.',u:'https://www.google.com/maps/place/?q=place_id:ChIJ3Vq5GT-ImhQR7TsLoXBD1Kk'},
+ {g:'sight',n:'Jezero Voulismeni',c:[35.1908,25.7174],d:'Srce Agiosa — večere i kava uz jezero. Taverne red dalje od prve linije = jeftinije.',u:'https://www.google.com/maps/search/?api=1&query=Lake+Voulismeni+Agios+Nikolaos'},
+ {g:'sight',n:'Spinalonga',c:[35.2972,25.7383],d:'8.8. · venecijanska tvrđava i otok gubavaca. Ulaz €20. Vruće — voda i šešir!',u:'https://www.google.com/maps/search/?api=1&query=Spinalonga+island'},
+ {g:'sight',n:'Knossos',c:[35.2980,25.1628],d:'11.8. (dan selidbe) · minojska palača, 4.000 g. Ulaz €20 — EU putovnica = pola cijene! Doći do 10 h, nema hlada.',u:'https://www.google.com/maps/search/?api=1&query=Knossos+palace'},
+ {g:'sight',n:'Arheološki muzej Heraklion',c:[35.3390,25.1371],d:'11.8. · freske s Knossosa su OVDJE. 1,5–2 h obilaska, pa ručak u centru.',u:'https://www.google.com/maps/search/?api=1&query=Heraklion+Archaeological+Museum'},
+ {g:'sight',n:'Fortezza Rethymno',c:[35.3720,24.4711],d:'13.8. · venecijanska tvrđava, ulaz €5 — najbolje u predvečerje. Poslije stara jezgra i lučica.',u:'https://www.google.com/maps/search/?api=1&query=Fortezza+Rethymno'},
+ {g:'sight',n:'Samostan Arkadi (opcija)',c:[35.3099,24.6290],d:'13.8. opcija · simbol kretskog otpora, ulaz €4. Prije 10 h — prije buseva.',u:'https://www.google.com/maps/search/?api=1&query=Arkadi+Monastery'},
+ {g:'sight',n:'Stara venecijanska luka Chania',c:[35.5172,24.0176],d:'14.–17.8. · šetnja do svjetionika u zalazak, oproštajna večera 17.8. Gyros u uličicama iza luke €4–5.',u:'https://www.google.com/maps/search/?api=1&query=Old+Venetian+Harbour+Chania'},
+];
+
+const groups={base:L.layerGroup().addTo(map),beach:L.layerGroup().addTo(map),
+              sight:L.layerGroup().addTo(map),logi:L.layerGroup().addTo(map),
+              food:L.layerGroup().addTo(map)};
+
+P.forEach(p=>{
+  L.marker(p.c,{icon:pin(p.g)}).bindPopup(
+    `<div class="pp"><span class="tag" style="color:${COLORS[p.g]}">${LABELS[p.g]}</span><br>`+
+    `<b>${p.n}</b><p>${p.d}</p><a href="${p.u}" target="_blank">Otvori u Google Maps →</a></div>`
+  ).addTo(groups[p.g]);
+});
+
+// ruta između baza (crtkano)
+L.polyline([[35.5398,24.1404],[35.1864,25.7070],[35.3708,24.4737],[35.5092,24.0382],[35.5398,24.1404]],
+  {color:'#C0392B',weight:2.5,dashArray:'7 7',opacity:.65}).addTo(map);
+
+// filter chipovi
+document.querySelectorAll('.chip').forEach(ch=>{
+  ch.addEventListener('click',()=>{
+    const g=ch.dataset.g;
+    if(map.hasLayer(groups[g])){map.removeLayer(groups[g]);ch.classList.add('off');}
+    else{map.addLayer(groups[g]);ch.classList.remove('off');}
+  });
+});
+</script>
+</body>
+</html>
